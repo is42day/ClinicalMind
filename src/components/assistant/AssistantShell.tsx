@@ -147,9 +147,19 @@ export function AssistantShell() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-xs text-neutral-400">Read-only · Source-grounded</span>
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="text-xs text-neutral-400 hidden sm:block">Read-only · Source-grounded</span>
+            {process.env.NEXT_PUBLIC_LLM_ENABLED === "1" ? (
+              <span className="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-2.5 py-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Kilo Gateway · {process.env.NEXT_PUBLIC_LLM_MODEL ?? "claude-sonnet-4.5"}
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5 text-xs text-neutral-400 bg-neutral-700/30 border border-neutral-700/50 rounded-full px-2.5 py-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-neutral-500" />
+                Deterministic mode
+              </span>
+            )}
           </div>
         </div>
       </header>

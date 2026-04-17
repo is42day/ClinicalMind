@@ -57,6 +57,8 @@ export interface QueryResponse {
   reasoning: AgentStep[];
   suggestedFollowUps: string[];
   generatedAt: string;
+  usedLLM: boolean;
+  model?: string;
 }
 
 export interface QueryRequest {

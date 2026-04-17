@@ -1,6 +1,8 @@
 // ─── Query Orchestrator API Route ─────────────────────────────────────────────
 // POST /api/query
 // Orchestrates the five-agent pipeline and returns a fully-grounded response.
+// When KILO_API_KEY is set, the Synthesis Agent uses the Kilo Gateway LLM.
+// When absent, it falls back to the deterministic template compositor.
 
 import { NextResponse } from "next/server";
 import type { QueryRequest, QueryResponse, AgentStep } from "@/lib/agent-types";
@@ -83,20 +85,23 @@ export async function POST(request: Request): Promise<NextResponse> {
     status: "done",
   });
 
-  // ── Step 5: Synthesis Agent ────────────────────────────────────────────────
+  // ── Step 5: Synthesis Agent (async — may call Kilo Gateway) ───────────────
   const synthStart = Date.now();
-  const { answer, suggestedFollowUps } = synthesisAgent(
+  const synthesis = await synthesisAgent(
     question,
     routing.intent,
     dataResult,
     docResult,
     confidence
   );
+  const { answer, suggestedFollowUps, usedLLM, model } = synthesis;
   steps.push({
     agent: "synthesis-agent",
-    label: "Answer Synthesis",
+    label: usedLLM
+      ? `Answer Synthesis via Kilo Gateway (${model ?? "LLM"})`
+      : "Answer Synthesis (deterministic fallback)",
     input: `Combining ${dataResult?.sources.length ?? 0} data sources + ${docResult?.chunks.length ?? 0} doc chunks`,
-    output: `Answer generated (${answer.length} chars) with ${suggestedFollowUps.length} follow-up suggestions.`,
+    output: `Answer generated (${answer.length} chars) with ${suggestedFollowUps.length} follow-up suggestions. LLM: ${usedLLM}`,
     durationMs: Date.now() - synthStart,
     status: "done",
   });
@@ -115,6 +120,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     reasoning: steps,
     suggestedFollowUps,
     generatedAt: new Date().toISOString(),
+    usedLLM,
+    model,
   };
 
   return NextResponse.json(response);
