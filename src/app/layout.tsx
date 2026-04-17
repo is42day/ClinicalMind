@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Next.js Template",
-  description: "A minimal Next.js starter template",
+  title: "ClinicalMind — AI Assistant for ONCO-301",
+  description: "Multi-agent natural-language assistant for clinical trial operations",
 };
 
 export default function RootLayout({

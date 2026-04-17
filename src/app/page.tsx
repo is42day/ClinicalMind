@@ -1,3 +1,5 @@
+import { AssistantShell } from "@/components/assistant/AssistantShell";
+
 export default function Home() {
-  return <main className="min-h-screen bg-neutral-900" />;
+  return <AssistantShell />;
 }
