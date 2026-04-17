@@ -1,83 +1,95 @@
-# System Patterns: Next.js Starter Template
+# System Patterns: ClinicalMind
 
 ## Architecture Overview
 
 ```
 src/
-├── app/                    # Next.js App Router
-│   ├── layout.tsx          # Root layout + metadata
-│   ├── page.tsx            # Home page
-│   ├── globals.css         # Tailwind imports + global styles
-│   └── favicon.ico         # Site icon
-└── (expand as needed)
-    ├── components/         # React components (add when needed)
-    ├── lib/                # Utilities and helpers (add when needed)
-    └── db/                 # Database files (add via recipe)
+├── app/
+│   ├── layout.tsx                   # Root layout + metadata
+│   ├── page.tsx                     # Mounts AssistantShell (server component)
+│   ├── globals.css                  # Tailwind imports
+│   └── api/query/route.ts           # POST /api/query — 5-agent orchestrator
+├── lib/
+│   ├── agent-types.ts               # Shared TypeScript interfaces
+│   ├── clinical-data.ts             # In-memory trial data tables + helpers
+│   ├── clinical-documents.ts        # Document corpus + TF keyword search
+│   ├── request-validation.ts        # Input validation + sanitization middleware
+│   └── agents/
+│       ├── router-agent.ts            # [1] Regex intent classification
+│       ├── data-agent.ts              # [2] Structured data queries
+│       ├── doc-agent.ts               # [3] Keyword-scored document retrieval
+│       ├── confidence-agent.ts        # [4] 3-axis evidence scoring
+│       ├── synthesis-agent.ts         # [5] LLM or deterministic answer assembly
+│       └── __tests__/                 # Jest unit tests for each agent
+└── components/
+    ├── ui/Badge.tsx                 # Reusable pill badge
+    └── assistant/
+        ├── AssistantShell.tsx         # Main shell + conversation history
+        ├── QueryInput.tsx             # Textarea + 10 sample question chips
+        ├── AnswerCard.tsx             # Answer renderer (markdown + LLM badge)
+        ├── ConfidenceMeter.tsx        # 3-axis confidence bars + caveats
+        ├── ReasoningTrace.tsx         # Expandable per-agent step trace
+        └── SourcePanel.tsx            # Structured data + document citations
 ```
 
-## Key Design Patterns
-
-### 1. App Router Pattern
-
-Uses Next.js App Router with file-based routing:
-```
-src/app/
-├── page.tsx           # Route: /
-├── about/page.tsx     # Route: /about
-├── blog/
-│   ├── page.tsx       # Route: /blog
-│   └── [slug]/page.tsx # Route: /blog/:slug
-└── api/
-    └── route.ts       # API Route: /api
-```
-
-### 2. Component Organization Pattern (When Expanding)
+## 5-Agent Pipeline
 
 ```
-src/components/
-├── ui/                # Reusable UI components (Button, Card, etc.)
-├── layout/            # Layout components (Header, Footer)
-├── sections/          # Page sections (Hero, Features, etc.)
-└── forms/             # Form components
+User Question
+    ↓
+[1] Router Agent     — regex match → 7 intents, routing flags (needsData, needsDocs)
+    ↓
+[2] Data Agent       — TypeScript array ops on clinical-data.ts tables
+[3] Doc Agent        — TF keyword scoring over 18-chunk document corpus
+    ↓
+[4] Confidence Agent — 3-axis score: dataCompleteness, sourceAlignment, querySpecificity
+    ↓
+[5] Synthesis Agent  — LLM (Kilo Gateway) or deterministic template compositor
+    ↓
+QueryResponse        — { answer, intent, confidence, sources[], reasoning[], followUps[] }
 ```
 
-### 3. Server Components by Default
+## Error Handling Pattern
 
-All components are Server Components unless marked with `"use client"`:
-```tsx
-// Server Component (default) - can fetch data, access DB
-export default function Page() {
-  return <div>Server rendered</div>;
-}
+Each agent in `route.ts` is wrapped in try-catch:
+- Router failure → 500 (pipeline cannot continue)
+- Data / Doc agent failure → null result, pipeline continues, step marked `status: "error"`
+- Confidence agent failure → default Low confidence, pipeline continues
+- Synthesis agent failure → raw findings fallback answer, step marked error
+- Synthesis has a 30-second timeout via `withTimeout()` helper
 
-// Client Component - for interactivity
-"use client";
-export default function Counter() {
-  const [count, setCount] = useState(0);
-  return <button onClick={() => setCount(c => c + 1)}>{count}</button>;
-}
+## Input Validation Pattern
+
+`src/lib/request-validation.ts` provides:
+- `validateQueryRequest(data)` → `ValidationResult` (errors + warnings)
+- `sanitizeQuestion(q)` → strips newlines, collapses spaces, max 2000 chars
+- `createValidationErrorResponse(errors, warnings)` → structured error body
+
+## LLM Mode Detection
+
+```ts
+// synthesis-agent.ts
+const hasKey = Boolean(process.env.KILO_API_KEY);
+if (hasKey) { /* call Kilo Gateway */ }
+else { /* deterministic fallback */ }
 ```
 
-### 4. Layout Pattern
+`NEXT_PUBLIC_LLM_ENABLED` controls header badge visibility (baked in at build time).
+`usedLLM` boolean on `QueryResponse` drives the per-answer badge in `AnswerCard.tsx`.
 
-Layouts wrap pages and can be nested:
-```tsx
-// src/app/layout.tsx - Root layout
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="en">
-      <body>{children}</body>
-    </html>
-  );
-}
+## Data Layer Patterns
 
-// src/app/dashboard/layout.tsx - Nested layout
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex">
-      <Sidebar />
-      <main>{children}</main>
-    </div>
+- **In-memory**: All data is TypeScript arrays in `clinical-data.ts`. No DB, no ORM.
+- **Helper functions**: Aggregations exported as named functions (`getTotalEnrolled()` etc.)
+- **Upgrade path**: Replace arrays with `async` DB calls; `dataAgent` already `async`-capable.
+
+## Testing Pattern
+
+- Unit tests in `src/lib/**/__tests__/*.test.ts`
+- `jest.config.js` with `ts-jest` preset and `@/` alias mapping
+- 58 tests, 4 suites, all passing
+- Coverage threshold: 50% (branches, functions, lines, statements)
+
   );
 }
 ```

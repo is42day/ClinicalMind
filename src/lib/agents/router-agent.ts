@@ -42,7 +42,7 @@ const INTENT_RULES: Array<{
   },
   {
     patterns: [
-      /adverse event/i, /\bAE\b/i, /\bSAE\b/i, /serious/i,
+      /adverse event/i, /\bAE\b/i, /\bSAEs?\b/i, /serious/i,
       /safety/i, /toxicity/i, /neutropeni/i, /pneumonitis/i,
       /ILD/i, /hepatotox/i, /grade\s*[345]/i, /side effect/i,
       /dose.*modif/i, /dose.*interrupt/i,

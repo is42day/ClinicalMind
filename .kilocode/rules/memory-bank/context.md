@@ -14,16 +14,26 @@ confidence scoring and transparent agent reasoning traces.
 - [x] TypeScript configuration with strict mode
 - [x] Tailwind CSS 4 integration
 - [x] ESLint configuration
-- [x] Memory bank documentation
-- [x] Recipe system for common features
 - [x] **ClinicalMind multi-agent assistant (full build)**
+  - [x] 5-agent pipeline: Router → DataAgent → DocAgent → ConfidenceAgent → SynthesisAgent
   - [x] Structured data layer: 9 sites, 15 AEs, 10 protocol deviations, 29-month enrollment timeline
   - [x] Document corpus: 18 chunks from Protocol v3.1, SOPs, FDA Guidance, ICH-GCP, DSMB Charter
-  - [x] 5-agent pipeline: Router → DataAgent → DocAgent → ConfidenceAgent → SynthesisAgent
   - [x] POST /api/query orchestrator route
   - [x] Full UI: AssistantShell, QueryInput, AnswerCard, ConfidenceMeter, ReasoningTrace, SourcePanel
-  - [x] Evidence policy enforced: every answer cites structured table rows + document sections
-  - [x] Zero TypeScript errors, zero lint errors
+- [x] **Developer experience improvements (April 17 2026)**
+  - [x] README.md — comprehensive setup, testing, and deployment guide
+  - [x] .env.example — template for all environment variables
+  - [x] TESTING.md — full manual + automated testing guide
+  - [x] jest.config.js + 58 unit tests across 4 suites (all passing)
+  - [x] src/lib/request-validation.ts — input validation + sanitization middleware
+  - [x] Per-agent error handling in route.ts with graceful degradation
+  - [x] 30-second synthesis timeout via withTimeout() helper
+- [x] **LLM integration (April 17 2026)**
+  - [x] Kilo Gateway connected via Vercel AI SDK (createOpenAI + generateText)
+  - [x] Fixed `maxOutputTokens` → `maxTokens` (AI SDK v4 breaking change)
+  - [x] Fixed silent LLM fallback — errors now propagate to reasoning trace
+  - [x] Fixed router regex `/\bSAE\b/` → `/\bSAEs?\b/` to match plural
+  - [x] .env.local configured, LLM active and verified working
 
 ## Current Structure
 

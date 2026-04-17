@@ -139,7 +139,7 @@ async function llmSynthesize(
     model: kilo.chat(model),
     prompt,
     temperature: 0,
-    maxOutputTokens: 1200,
+    maxTokens: 1200,
   });
 
   return { text, model };
@@ -236,6 +236,9 @@ export async function synthesisAgent(
     } catch (err) {
       // Log the error server-side and fall through to deterministic fallback
       console.error("[synthesis-agent] LLM call failed, using deterministic fallback:", err);
+      // Re-throw so the API route can reflect the error in the reasoning trace
+      // instead of silently returning a deterministic response labelled as LLM
+      throw err;
     }
   }
 

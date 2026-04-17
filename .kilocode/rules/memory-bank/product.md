@@ -1,44 +1,50 @@
-# Product Context: Next.js Starter Template
+# Product Context: ClinicalMind
 
-## Why This Template Exists
+## What It Is
 
-Starting a new Next.js project involves boilerplate setup, configuration decisions, and establishing patterns. This template provides a clean, opinionated starting point that eliminates setup friction and establishes best practices from the start. It's optimized for AI-assisted development, where an AI can quickly extend the template based on user requirements.
+ClinicalMind is a read-only, multi-agent clinical trial intelligence assistant for the
+ONCO-301 Phase III NSCLC trial. It answers natural-language questions grounded entirely
+in structured trial data and a curated document corpus.
 
 ## Problems It Solves
 
-1. **Setup Time**: Eliminates boilerplate configuration (TypeScript, Tailwind, ESLint)
-2. **Decision Fatigue**: Pre-made choices for tooling and patterns
-3. **AI Context**: Memory bank provides persistent context for AI assistants
-4. **Extensibility**: Recipe system for adding common features
-5. **Consistency**: Standardized project structure and conventions
+1. **Slow data lookups** — Answers AE, enrollment, deviation, and compliance questions instantly
+2. **Hallucination risk** — Every claim is sourced; the LLM only sees pre-retrieved evidence
+3. **Traceability** — Full agent reasoning trace + source citations shown to user
+4. **Confidence blindness** — 3-axis confidence score tells user exactly how strong the evidence is
+5. **Regulatory grounding** — Protocol, FDA Guidance, ICH-GCP, DSMB Charter all queryable
 
-## How It Should Work (User Flow)
+## User Flow
 
-1. User starts with this template
-2. User describes what they want to build to AI assistant
-3. AI adds pages, components, and features as needed
-4. AI uses recipes for common additions (database, auth)
-5. User previews changes via hot reload
-6. Iterate until satisfied
-7. Deploy
+1. User opens app at http://localhost:3000
+2. Clicks a sample question chip or types their own
+3. Pipeline runs (5 agents, ~200-800ms with LLM, <30ms deterministic)
+4. Answer card shows: intent badge, confidence meter, answer text, sources, reasoning trace
+5. User clicks suggested follow-up or asks a new question
+6. Conversation history accumulates in the shell
 
-## Key User Experience Goals
+## Key UX Principles
 
-- **Zero to Feature Fast**: Get building immediately, no setup required
-- **AI-Friendly**: Memory bank and recipes make AI assistance effective
-- **Flexible Foundation**: Can become any type of application
-- **Best Practices Built-In**: TypeScript strict mode, ESLint, clean structure
+- **Source first**: Every answer shows structured data citations + document excerpts
+- **Confidence visible**: 3-axis scoring bars + caveats always shown, never hidden
+- **Reasoning transparent**: Expandable per-agent trace with timing
+- **LLM badge**: Green `✦ anthropic/claude-sonnet-4.5` or grey `⊞ deterministic` shown per answer
+- **Follow-ups**: 3 intent-specific chips pre-fill the input for next question
 
-## What This Template Provides
+## Intent Coverage
 
-1. **Clean App Structure**: Single page ready for expansion
-2. **Type Safety**: Full TypeScript setup with strict mode
-3. **Modern Styling**: Tailwind CSS 4 ready to use
-4. **Code Quality**: ESLint configured
-5. **Extensibility**: Recipe system for common features
+| Intent | Example Questions |
+|--------|------------------|
+| `enrollment` | "How many subjects enrolled?" "Are we on track?" |
+| `site-performance` | "Which site is performing best?" "Why is S004 on hold?" |
+| `adverse-events` | "Any unresolved SAEs in XB-447?" "What's the ILD rate?" |
+| `protocol-deviations` | "How many critical deviations?" "CAPA status for S004?" |
+| `regulatory-compliance` | "What are the FDA SAE timelines?" "What's a SUSAR?" |
+| `safety-monitoring` | "When's the DSMB interim analysis?" "Are we near stopping rules?" |
+| `general` | "Tell me about ONCO-301" |
 
-## Integration Points
+## Deployment
 
-- **Database**: Use add-database recipe for Drizzle + SQLite
-- **Styling**: Tailwind CSS pre-configured
-- **AI Assistance**: Memory bank for context persistence
+- **Local**: `npm run dev` → http://localhost:3000
+- **Kilo**: Deploy tab → add `KILO_API_KEY` as secret + 3 public vars
+- **Vercel**: `vercel deploy` + env vars in dashboard

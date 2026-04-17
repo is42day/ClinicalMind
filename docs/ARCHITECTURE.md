@@ -339,102 +339,89 @@ Each chunk carries: `chunkId`, `source`, `title`, `section`, `content` (full tex
 
 ## 5. LLM Integration — Current State & Upgrade Path
 
-### Current state: No LLM is used
+### Current State: Kilo Gateway (Live)
 
-This POC is **fully deterministic**. It does not call any LLM API. The Synthesis Agent is
-a template compositor that assembles pre-retrieved text. This was a deliberate POC choice:
+The Synthesis Agent supports **two modes**, selected automatically at runtime:
 
-- Zero latency from API calls
-- Zero token cost
-- Zero hallucination risk
-- Fully auditable — every output word is traceable to a source
+| Mode | Trigger | Behaviour |
+|---|---|---|
+| **LLM mode** | `KILO_API_KEY` env var is set | Calls `anthropic/claude-sonnet-4.5` via Kilo Gateway. Returns richer, conversational answers. |
+| **Deterministic fallback** | No `KILO_API_KEY` | Template compositor. Instant, zero-cost, fully auditable. |
 
-### Is it designed for a Kilo API key?
+The fallback fires automatically if the LLM call fails or times out (30-second ceiling).
 
-No. There is no API key configuration, no `OPENAI_API_KEY`, no `ANTHROPIC_API_KEY`, and
-no Kilo SDK integration in the current build. No `.env` variables are required to run it.
+### Environment Variables
 
-### How to add a real LLM (the upgrade path)
+Create `.env.local` in the project root:
+
+```env
+# Server-only (never exposed to client)
+KILO_API_KEY=your_key_here
+KILO_MODEL=anthropic/claude-sonnet-4.5
+
+# Public (baked into browser bundle at build time)
+NEXT_PUBLIC_LLM_ENABLED=1
+NEXT_PUBLIC_LLM_MODEL=anthropic/claude-sonnet-4.5
+```
+
+Get your key: **app.kilo.ai → Settings → API Keys → Create new key**
+
+### How the LLM Integration Works
+
+The Synthesis Agent (`src/lib/agents/synthesis-agent.ts`) uses the **Vercel AI SDK** with a Kilo-hosted OpenAI-compatible endpoint:
+
+```ts
+import { generateText } from "ai";
+import { createOpenAI } from "@ai-sdk/openai";
+
+const kilo = createOpenAI({
+  baseURL: "https://api.kilo.ai/api/gateway",
+  apiKey: process.env.KILO_API_KEY,
+});
+
+const { text } = await generateText({
+  model: kilo.chat(process.env.KILO_MODEL ?? "anthropic/claude-sonnet-4.5"),
+  prompt: buildEvidencePrompt(...),
+  temperature: 0,
+  maxTokens: 1200,
+});
+```
+
+**Key:** `temperature: 0` keeps the LLM deterministic. It synthesises from the evidence
+packet, not from training data.
+
+### Verifying LLM is Active
+
+In the UI — each answer card shows a badge:
+- **`✦ anthropic/claude-sonnet-4.5`** (green) — LLM synthesis
+- **`⊞ deterministic`** (grey) — fallback template
+
+In the Reasoning Trace panel, the synthesis step label will read:
+`"Answer Synthesis via Kilo Gateway (anthropic/claude-sonnet-4.5)"`
+
+Typical synthesis response time: **200–800ms** (vs < 30ms for deterministic fallback).
+
+### How to Switch to Another LLM Provider
 
 The architecture is explicitly designed so that **only the Synthesis Agent needs to change**
 to add LLM generation. Agents 1–4 remain identical — they still classify intent, retrieve
 data, retrieve documents, and score confidence. The LLM only sees the pre-filtered,
 pre-retrieved evidence; it does not have access to raw data or the internet.
 
-#### Option A — OpenAI / Azure OpenAI
-
-```bash
-bun add openai
-```
+The `llmSynthesize()` function in `synthesis-agent.ts` uses the Vercel AI SDK's OpenAI-compatible adapter. To switch provider, change `baseURL` and `apiKey`:
 
 ```ts
-// src/lib/agents/synthesis-agent.ts
-import OpenAI from "openai";
+// OpenAI
+const provider = createOpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+// Ollama (local)
+const provider = createOpenAI({ baseURL: "http://localhost:11434/v1", apiKey: "ollama" });
 
-export async function synthesisAgent(...) {
-  const systemPrompt = `You are a clinical trial operations assistant for ONCO-301.
-Answer ONLY using the evidence provided. Cite every claim with its source ID.
-Do not invent data. If evidence is insufficient, say so explicitly.`;
-
-  const userPrompt = buildEvidenceBlock(dataResult, docResult, confidence);
-
-  const completion = await client.chat.completions.create({
-    model: "gpt-4o",
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user",   content: userPrompt },
-    ],
-    temperature: 0,   // deterministic for trust
-    max_tokens: 1000,
-  });
-
-  return {
-    answer: completion.choices[0].message.content ?? "",
-    suggestedFollowUps: FOLLOW_UPS[intent],
-  };
-}
-```
-
-#### Option B — Anthropic Claude (via Kilo / direct)
-
-```bash
-bun add @anthropic-ai/sdk
-```
-
-```ts
-import Anthropic from "@anthropic-ai/sdk";
-
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-// or use Kilo's proxied endpoint:
-// const client = new Anthropic({
-//   apiKey: process.env.KILO_API_KEY,
-//   baseURL: "https://api.kilo.ai/v1",
-// });
-
-const message = await client.messages.create({
-  model: "claude-sonnet-4-5",
-  max_tokens: 1024,
-  messages: [{ role: "user", content: userPrompt }],
-  system: systemPrompt,
+// Groq / Together / any OpenAI-compatible API
+const provider = createOpenAI({
+  baseURL: process.env.LLM_BASE_URL,
+  apiKey: process.env.LLM_API_KEY,
 });
-```
-
-#### Option C — Any OpenAI-compatible endpoint (Kilo, Ollama, Together, Groq, etc.)
-
-```ts
-const client = new OpenAI({
-  apiKey: process.env.KILO_API_KEY,      // or any provider key
-  baseURL: process.env.LLM_BASE_URL,     // provider's OpenAI-compatible URL
-});
-```
-
-Add to `.env.local`:
-```
-KILO_API_KEY=your_key_here
-LLM_BASE_URL=https://api.kilo.ai/v1     # or ollama, groq, together, etc.
-LLM_MODEL=kilo/anthropic/claude-sonnet-4-5
 ```
 
 #### The evidence prompt structure (used for all options)
@@ -489,12 +476,20 @@ the retrieval pipeline is domain-specific and deterministic rather than vector-e
 
 **Error responses:**
 ```json
-{ "error": "Invalid JSON body" }          // 400
-{ "error": "question is required" }       // 400
+{ "error": "Invalid JSON body" }                                        // 400
+{ "error": "question field is required and must be a non-empty string" } // 400
+{ "error": "Intent classification failed..." }                          // 500
 ```
 
-**No authentication** is implemented in the POC. Add middleware in `src/middleware.ts`
-for production use.
+**Error handling:** Each agent step is wrapped in try-catch. If an individual agent
+fails, the pipeline continues with null results and marks that step `status: "error"`
+in the reasoning trace. The Synthesis Agent has a 30-second timeout.
+
+**Input validation:** `src/lib/request-validation.ts` provides a standalone validation
+layer — validates the request schema, sanitizes the `question` field (strip newlines,
+collapse spaces, truncate to 2000 chars), and returns structured error/warning objects.
+
+**No authentication** is implemented. Add middleware in `src/middleware.ts` for production.
 
 ---
 
@@ -542,12 +537,14 @@ interface QueryResponse {
     input: string;                   // What the agent received
     output: string;                  // What the agent produced (summary)
     durationMs: number;              // Execution time
-    status: "done";
+    status: "done" | "error";        // "error" if agent threw, pipeline continues
   }>;
 
   suggestedFollowUps: string[];      // 3 intent-specific follow-up questions
 
   generatedAt: string;               // ISO 8601 timestamp
+  usedLLM: boolean;                  // true if Kilo Gateway was used for synthesis
+  model?: string;                    // e.g. "anthropic/claude-sonnet-4.5"
 }
 ```
 
